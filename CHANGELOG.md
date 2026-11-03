@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.16.1 — 2026-11-04
+
+- Reader: the voice keeps up with the words up to 2000 per minute. Its speed was capped at 4x
+  (about 650 words per minute), so faster settings slowed the words down to the voice; the cap is
+  now the fastest rate the browser plays (16x in Chrome and Firefox). The smoothed audio clock
+  scales with the speed, so the words do not stall between position updates at high rates.
+
 ## 1.16.0 — 2026-10-22
 
 - Website: only **English and German**. The Google Website Translator is gone (and with it every

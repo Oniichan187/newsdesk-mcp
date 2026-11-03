@@ -491,7 +491,9 @@ let shownStory = -1;
 // ---- read aloud: the audio clock drives the words ----------------------------------------------
 const audio = new Audio(); audio.preload = "auto"; audio.preservesPitch = true;
 let audioStory = -1, raf = 0;
-const MAX_RATE = 4, MIN_RATE = 0.5;
+// Fastest speed this browser plays audio at (Chrome and Firefox: 16x; some mobile browsers less),
+// so the voice keeps up with the words up to 2000 per minute wherever the browser allows it.
+const MAX_RATE = (() => { const a = new Audio(); for (const r of [16, 8, 4, 2]) { try { a.playbackRate = r; if (a.playbackRate === r) return r; } catch (e) { /* next */ } } return 1; })(), MIN_RATE = 0.5;
 let plans = [];
 const buildPlans = () => (ED.audio ? ED.audio.stories : []).map((sa, si) => {
   // per segment: cumulative character weights of its words, for positions inside a sentence
@@ -534,17 +536,17 @@ function speakNote() {
   const si = tokens.length ? tokens[i].si : 0, r = rateFor(si);
   $("speaknote").textContent = r >= MAX_RATE && wpm > effectiveWpm(si) ? tr("limit")(MAX_RATE, effectiveWpm(si)) : "";
 }
-// audio.currentTime only moves every few frames (in some browsers every 250 ms, which at 3x speed
-// is several words), so between updates the clock runs on from the last value at playbackRate.
-// The estimate never steps back for a small overshoot (that showed as a word flickering back);
-// only a real seek (Back, story change) moves it backwards.
+// audio.currentTime only moves every few frames (in some browsers every 250 ms, which at 10x speed
+// is many words), so between updates the clock runs on from the last value at playbackRate, for at
+// most 0.3 s of wall time. The estimate never steps back for a small overshoot (that showed as a
+// word flickering back); only a real seek (Back, story change) moves it backwards.
 let clockAt = -1, clockWall = 0, shownT = -1;
 function audioClock() {
   const now = performance.now(), t = audio.currentTime;
   if (t !== clockAt) { clockAt = t; clockWall = now; }
   let est = t;
-  if (!audio.paused && !audio.seeking && audio.readyState >= 3) est += Math.min(0.3, (now - clockWall) / 1000 * audio.playbackRate);
-  if (est < shownT && shownT - est < 0.6) est = shownT;
+  if (!audio.paused && !audio.seeking && audio.readyState >= 3) est += Math.min(0.3, (now - clockWall) / 1000) * audio.playbackRate;
+  if (est < shownT && shownT - est < 0.6 * Math.max(1, audio.playbackRate)) est = shownT;
   shownT = est;
   return est;
 }
