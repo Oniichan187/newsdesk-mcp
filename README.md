@@ -187,6 +187,32 @@ Everything else (channel, layout, memory, retention): [CUSTOMIZING.md](docs/CUST
 
 Recovery playbooks: [DISASTER_RECOVERY.md](docs/DISASTER_RECOVERY.md).
 
+## 🩺 Troubleshooting
+
+First look at what the last runs did on the Pi:
+
+```bash
+journalctl -u newsrelay-api -u newsrelay-worker --since "3 days ago" --no-pager   | grep -E 'begin_run|match_candidates|stage_stories|publish_digest|complete_noop|WARNING|ERROR'
+```
+
+A healthy run logs `begin_run` → `match_candidates` → `stage_stories` → `publish_digest`
+(or `complete_noop`). Where the chain stops tells you which side to look at:
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Nothing posted; the log shows only `begin_run`, and the task's answer in ChatGPT says *"Research incomplete … restricted source access"* | The task's model can no longer read the outlets (a retired or restricted model, often after "this model will be discontinued") | ChatGPT → Scheduled → the task → **Edit → Advanced → Model**: pick a current model, effort **Medium** (switching models can reset it to Low). Check the task's answers in ChatGPT: the Pi only sees the tool calls |
+| Nothing posted and no `begin_run` at all | The task did not start (paused, "keep running?" prompt, plan limit) or the app lost its login | Open the task in ChatGPT; confirm *keep running*; reconnect the app if asked |
+| Posts arrive about 10 minutes late; log: *"staged run auto-published (final publish call never arrived)"* | ChatGPT staged the stories but stopped before the final publish call | Harmless: the relay publishes them itself after `stage_autopublish_minutes` (10). Paste the current [task prompt](docs/SCHEDULED_TASK_PROMPT.md) |
+| Run stops after `begin_run` or `match_candidates`; log: *"rejected arguments"* | Invalid input from ChatGPT | Since 1.15.1 unusable candidate URLs are ignored instead of rejecting the call; update the Pi |
+| Public reader link is dead (`…trycloudflare.com`) | Quick-tunnel addresses change whenever `cloudflared` restarts (updates, reboots), and old posts keep the old address | Use a fixed address: `sudo tailscale funnel --bg --https=8443 http://127.0.0.1:8788`, set `reader_url = "https://<pi>.<tailnet>.ts.net:8443"` in `/etc/newsrelay/config.toml`, `sudo systemctl disable --now newsrelay-tunnel`, restart `newsrelay-api newsrelay-worker` |
+| `newsrelay-tunnel` failed | `cloudflared` exits on start (network, update, extra hardening drop-ins in `/etc/systemd/system/newsrelay-tunnel.service.d/`) | `journalctl -u newsrelay-tunnel -b`; or switch to the Funnel address above |
+| Old day channels stay in Discord | Before 1.16.0 `discord_daily_keep` counted channels, so days without a post kept old ones | Update; the worker archives them on its next idle check |
+| The voice falls behind at high words-per-minute | Before 1.16.1 the voice was capped at 4× (about 650 wpm) | Update; the browser's limit applies now (16× in Chrome and Firefox) |
+| **DE** or **MP3 DE** greyed out | The German edition is rendered after the English audio; older days are filled in one per audio run | Wait, or `sudo systemctl start newsrelay-audio.service`; `journalctl -u newsrelay-audio` shows progress |
+| SSH to the Pi times out | Tailscale SSH switched off, `ssh.service` stopped, or a host firewall that only admits certain devices | On the Pi: `sudo tailscale set --ssh`, `sudo systemctl enable --now ssh`; check `sudo nft list ruleset` |
+
+Still stuck: `sudo newsrelay status` and the playbooks in [DISASTER_RECOVERY.md](docs/DISASTER_RECOVERY.md).
+
 ## ⚠️ Known limitations
 
 - **ChatGPT approvals.** OpenAI treats tools that change data as *write actions*, which may require
