@@ -192,7 +192,8 @@ Recovery playbooks: [DISASTER_RECOVERY.md](docs/DISASTER_RECOVERY.md).
 First look at what the last runs did on the Pi:
 
 ```bash
-journalctl -u newsrelay-api -u newsrelay-worker --since "3 days ago" --no-pager \n  | grep -E 'begin_run|match_candidates|stage_stories|publish_digest|complete_noop|WARNING|ERROR'
+journalctl -u newsrelay-api -u newsrelay-worker --since "3 days ago" --no-pager \
+  | grep -E 'begin_run|match_candidates|stage_stories|publish_digest|complete_noop|WARNING|ERROR'
 ```
 
 A healthy run logs `begin_run` → `match_candidates` → `stage_stories` → `publish_digest`
