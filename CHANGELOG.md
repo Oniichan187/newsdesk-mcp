@@ -1,5 +1,13 @@
 # Changelog
 
+## Prompt update — 2026-12-04 (relay unchanged, still 1.16.1)
+
+- Scheduled task prompt: no more "research incomplete" runs. From 24 Nov the task ended every run
+  without staging anything because some outlets (Spiegel, Falter) were blocked; the checkpoint stayed
+  put, the window grew to 7 days and the next run gave up again. The prompt now says partial
+  coverage is normal (skip outlets you cannot open), the relay does the duplicate check, and every
+  run ends with a stage or no-op call. It no longer says that stopping loses nothing.
+
 ## 1.16.1 — 2026-11-04
 
 - Reader: the voice keeps up with the words up to 2000 per minute. Its speed was capped at 4x
